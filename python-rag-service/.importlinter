@@ -1,0 +1,212 @@
+[importlinter]
+root_packages =
+    rag_backend
+    rag_backend_cli
+include_external_packages = True
+unmatched_ignore_imports_alerting = none
+contract_types =
+    rag_tier: tests.architecture.rag_tier_contract.RagTierContract
+
+[importlinter:contract:law-1a-core-imports-no-outer-layer]
+name = LAW-1.a -- core/ imports no other application layer
+type = forbidden
+source_modules =
+    rag_backend.core
+forbidden_modules =
+    rag_backend.persistence
+    rag_backend.providers
+    rag_backend.service_layer
+    rag_backend.resolution
+    rag_backend.config
+    rag_backend.runtime
+    rag_backend.api
+    rag_backend.entrypoints
+    rag_backend_cli
+
+[importlinter:contract:law-1b-core-imports-no-orchestration-engine]
+name = LAW-1.b -- core/ does not import the orchestration engine
+type = forbidden
+source_modules =
+    rag_backend.core
+forbidden_modules =
+    dbos
+    prefect
+
+[importlinter:contract:law-1c-base-container-imports-no-in-process-compute]
+name = LAW-1.c -- runtime/container.py imports no in-process compute machinery
+type = forbidden
+source_modules =
+    rag_backend.runtime.container
+forbidden_modules =
+    rag_backend.providers.in_process
+    rag_backend.providers.inference_service
+    rag_backend.core.rag.ingestion.unit_enricher
+    rag_backend.core.rag.ingestion.concept_extractor
+    rag_backend.core.rag.ingestion.concept_resolver
+    rag_backend.core.rag.ingestion.reference_extractor
+
+[importlinter:contract:law-1c-api-imports-no-torch-or-in-process]
+name = LAW-1.c -- FastAPI entrypoint + api/ import no in-process compute machinery
+type = forbidden
+source_modules =
+    rag_backend.api
+    rag_backend.entrypoints.api
+forbidden_modules =
+    rag_backend.providers.in_process
+    rag_backend.providers.inference_service
+    rag_backend.runtime.local_compute
+
+[importlinter:contract:law-2a-rag-tier-gradient]
+name = LAW-2.a -- core/rag inner-tier never imports outer-tier
+type = rag_tier
+rag_root = rag_backend.core.rag
+
+[importlinter:contract:law-3a-driven-adapters]
+name = LAW-3.a -- driven adapters depend inward only, never on each other
+type = forbidden
+source_modules =
+    rag_backend.persistence
+    rag_backend.providers
+forbidden_modules =
+    rag_backend.service_layer
+    rag_backend.resolution
+    rag_backend.config
+    rag_backend.runtime
+    rag_backend.api
+    rag_backend.entrypoints
+    rag_backend_cli
+
+[importlinter:contract:law-3a-persistence-not-providers]
+name = LAW-3.a -- persistence/ and providers/ do not import each other
+type = forbidden
+source_modules =
+    rag_backend.persistence
+forbidden_modules =
+    rag_backend.providers
+
+[importlinter:contract:law-3a-providers-not-persistence]
+name = LAW-3.a -- providers/ does not import persistence/
+type = forbidden
+source_modules =
+    rag_backend.providers
+forbidden_modules =
+    rag_backend.persistence
+
+[importlinter:contract:law-3b-service-layer-outward]
+name = LAW-3.b -- service_layer/ does not import driving adapters or runtime
+type = forbidden
+source_modules =
+    rag_backend.service_layer
+forbidden_modules =
+    rag_backend.api
+    rag_backend.entrypoints
+    rag_backend_cli
+    rag_backend.runtime
+
+[importlinter:contract:law-3c-cli-not-api]
+name = LAW-3.c -- cli/ does not import api/
+type = forbidden
+source_modules =
+    rag_backend_cli
+forbidden_modules =
+    rag_backend.api
+    rag_backend.entrypoints
+
+[importlinter:contract:law-3c-api-not-cli]
+name = LAW-3.c -- api/ does not import cli/
+type = forbidden
+source_modules =
+    rag_backend.api
+    rag_backend.entrypoints
+forbidden_modules =
+    rag_backend_cli
+
+[importlinter:contract:law-3d-resolution]
+name = LAW-3.d -- resolution/ imports no driving adapter, no service_layer, no catalog
+type = forbidden
+source_modules =
+    rag_backend.resolution
+forbidden_modules =
+    rag_backend_cli
+    rag_backend.api
+    rag_backend.entrypoints
+    rag_backend.service_layer
+    rag_backend.runtime
+    rag_backend.config.catalog
+; Documented seam (LAW-9.b): resolution/ consumes the catalog's
+; published lookup surface only -- the NAMED_* mappings, their
+; Unknown*Error types, and load_* helpers. These four edges are the
+; sanctioned resolution-facing helper seam; any new resolution ->
+; catalog edge still breaks the contract.
+ignore_imports =
+    rag_backend.resolution.generation_config -> rag_backend.config.catalog.generators
+    rag_backend.resolution.retrieval_config -> rag_backend.config.catalog.rerankers
+    rag_backend.resolution.retrieval_config -> rag_backend.config.catalog.retrieval_recipes
+    rag_backend.resolution.vector_config -> rag_backend.config.catalog.profiles
+
+[importlinter:contract:law-4a-driven-adapters-via-ports]
+name = LAW-4.a -- driven adapters reached via core/ports/ only, never concretes
+type = forbidden
+source_modules =
+    rag_backend.service_layer
+    rag_backend.core
+    rag_backend.resolution
+    rag_backend_cli
+forbidden_modules =
+    rag_backend.persistence
+    rag_backend.providers
+ignore_imports =
+    rag_backend_cli.composition -> rag_backend.runtime.container
+    rag_backend_cli.composition -> rag_backend.runtime.lifespan
+
+[importlinter:contract:law-6a-settings-composition-root-only]
+name = LAW-6.a -- only runtime/, entrypoints/, and config/ import config.settings
+type = forbidden
+source_modules =
+    rag_backend.core
+    rag_backend.persistence
+    rag_backend.providers
+    rag_backend.service_layer
+    rag_backend.resolution
+    rag_backend.api
+    rag_backend_cli
+forbidden_modules =
+    rag_backend.config.settings
+; Documented exception (LAW-6.a x LAW-15.f): the per-stage orchestrator
+; invoke facades are the producer half of the DBOS engine seam. The only
+; settings field they read is DBOS_SYSTEM_DATABASE_URL -- the address of
+; the orchestration engine itself, required to construct DBOSClient,
+; which LAW-15.f pins to exactly these modules.
+ignore_imports =
+    rag_backend.service_layer.orchestrators.ingestion.invoke -> rag_backend.config.settings
+    rag_backend.service_layer.orchestrators.retrieval.invoke -> rag_backend.config.settings
+    rag_backend.service_layer.orchestrators.generation.invoke -> rag_backend.config.settings
+    rag_backend_cli.composition -> rag_backend.runtime.container
+    rag_backend_cli.composition -> rag_backend.runtime.lifespan
+
+[importlinter:contract:law-9b-catalog-orthogonality-resolution]
+name = LAW-9.b -- resolution/ imports only the catalog's lookup seam
+type = forbidden
+source_modules =
+    rag_backend.resolution
+forbidden_modules =
+    rag_backend.config.catalog
+; Documented seam (LAW-9.b): resolution/ consumes the catalog's
+; published lookup surface only -- the NAMED_* mappings, their
+; Unknown*Error types, and load_* helpers. These four edges are the
+; sanctioned resolution-facing helper seam; any new resolution ->
+; catalog edge still breaks the contract.
+ignore_imports =
+    rag_backend.resolution.generation_config -> rag_backend.config.catalog.generators
+    rag_backend.resolution.retrieval_config -> rag_backend.config.catalog.rerankers
+    rag_backend.resolution.retrieval_config -> rag_backend.config.catalog.retrieval_recipes
+    rag_backend.resolution.vector_config -> rag_backend.config.catalog.profiles
+
+[importlinter:contract:law-9b-catalog-orthogonality-config]
+name = LAW-9.b -- config/ does not import resolution/
+type = forbidden
+source_modules =
+    rag_backend.config
+forbidden_modules =
+    rag_backend.resolution
+

@@ -1,0 +1,30 @@
+# =============================================================================
+# Enforce LF line endings. On Windows a CRLF (\r\n) in any of these
+# files breaks things in non-obvious ways:
+#   * a \r in a shell script run inside a Linux container causes
+#     `$'\r': command not found`
+#   * a \r in .env appends \r to a value
+#
+# `* text=auto eol=lf` normalises everything tracked by Git to LF.
+#
+# NOTE: .gitattributes only affects files Git TRACKS. The .secrets/
+# directory is gitignored, so no rule here can touch it - secret-file
+# line endings are handled by init-secrets.sh using `printf '%s'`,
+# which writes no trailing newline and no \r.
+# =============================================================================
+
+* text=auto eol=lf
+
+# Shell scripts - must be LF, they run inside Linux containers.
+*.sh        text eol=lf
+
+# Compose / Docker / config - LF.
+*.yaml      text eol=lf
+*.yml       text eol=lf
+Dockerfile  text eol=lf
+*.env       text eol=lf
+.env        text eol=lf
+
+# Windows batch files genuinely need CRLF - exempt them.
+*.bat       text eol=crlf
+*.cmd       text eol=crlf

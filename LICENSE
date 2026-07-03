@@ -1,0 +1,31 @@
+Copyright (c) 2026 Antonia Goagă. All rights reserved.
+
+This repository is the source deliverable accompanying the bachelor's thesis
+"Dezvoltarea unui utilitar RAG de analiză comparativă pentru strategii de
+Retrieval" (Universitatea „Alexandru Ioan Cuza" din Iași, Facultatea de
+Informatică, July 2026). It is published for reference and review purposes.
+
+The author retains full copyright and all rights not explicitly granted below.
+
+
+FACULTY RIGHTS (Anexa III, signed 2026-06-29)
+---------------------------------------------
+
+Per the signed consent form (Anexa III) attached to the thesis, the Faculty of
+Informatics of "Alexandru Ioan Cuza" University of Iași has been granted a
+non-exclusive, non-commercial license to use, modify, reproduce, and distribute
+this software in executable and source form for internal Faculty purposes. This
+grant does not transfer copyright, and does not restrict the author from
+licensing subsequent versions of the work differently.
+
+
+REUSE
+-----
+
+No public license (MIT, Apache, GPL, or otherwise) is granted for this
+repository. Cloning it, reading the source, and running it locally for
+evaluation are implicitly permitted. Redistribution, modification for public
+release, inclusion in derivative works, and any commercial use require prior
+written permission from the author.
+
+For licensing inquiries, please contact the author.

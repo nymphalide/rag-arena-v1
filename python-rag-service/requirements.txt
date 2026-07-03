@@ -1,0 +1,70 @@
+# =============================================================================
+# requirements.txt
+#
+# torch is NOT here: it is installed in its own Dockerfile layer from
+# the CUDA index (download.pytorch.org/whl/cu128) so a dropped
+# connection on the ~2.5GB wheel does not invalidate this layer.
+#
+# onnxruntime-gpu is NOT here either: see the Dockerfile. `gliner`
+# hard-depends on plain CPU `onnxruntime`, which installs into the
+# same directory as onnxruntime-gpu; whichever is installed LAST wins
+# the shared library. uv/pip cannot exclude a transitive dependency,
+# so onnxruntime-gpu is installed in its OWN final layer, after this
+# file, guaranteeing it lands last and keeps CUDAExecutionProvider.
+# =============================================================================
+
+# --- Core Framework & Configuration ---
+fastapi>=0.110.0
+uvicorn[standard]
+pydantic>=2.0.0
+pydantic-settings
+python-dotenv
+dependency-injector
+structlog
+asgi-correlation-id
+
+# --- Database & ORM ---
+sqlalchemy>=2.0.0
+asyncpg
+alembic
+
+# --- Durable orchestration ---
+# DBOS owns workflow state in its own Postgres database (system database).
+# Schema migrations are managed by DBOS itself; the bare DB is created
+# at deploy time by scripts/db-init/create-dbos-db.sh, then DBOS migrates
+# it on first launch. >=2.22.0 for stable DBOSConfig + EnqueueOptions.
+dbos>=2.22.0
+
+# --- Vector & Graph Stores ---
+qdrant-client
+neo4j
+
+# --- AI & Extractors ---
+ollama
+gliner
+fastembed-gpu>=0.4.0
+scikit-learn>=1.3.0
+numpy
+einops
+sentence-transformers
+
+# transformers >=5.9 for the native JinaEmbeddingsV3 architecture
+# (model_type "jina_embeddings_v3" was contributed to transformers
+# on 2026-03-18 and ships in later v5.x releases; v5.1 does not have
+# it). The pre-port path via trust_remote_code triggers a TypeError
+# in core_model_loading.py's dot_natural_key sort when LoRA adapters
+# are present. gliner >=0.2.23 requires transformers>=4.57.3, so the
+# v5.x bump does not conflict.
+transformers>=5.9
+peft>=0.10
+
+# --- Developer Tools (CLI) ---
+typer
+setuptools
+
+# --- Testing & Utils ---
+pytest
+pytest-asyncio
+httpx
+watchdog[watchmedo]>=4.0.0
+import-linter

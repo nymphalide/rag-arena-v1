@@ -1,0 +1,30 @@
+# Named presets — gap-fillers for stage configs.
+#
+# Each top-level key under `presets:` is a preset name. Its body is a
+# nested slot-displacement tree the loader returns as-is; the resolution
+# layer's slot-overlay engine applies it under explicit `--set` flags
+# (preset is gap-filler; flags win).
+#
+# Preset sub-trees are stage-scoped: keys at the second level (`retrieval`,
+# `vector`, `lawunit`, `graph`, `walk`, `quote`, `ner`, `clustering`)
+# select which stage's resolver consumes the displacement.
+#
+# A preset value of `null` (or simply `<name>:` with nothing under it)
+# displaces nothing — it is the empty preset, valid for a no-op preset
+# slot.
+
+presets:
+
+  # Comparison-evaluation preset: turn off model-loading conveniences
+  # so the metric numbers reflect pure retrieval quality.
+  # - judge scoring is skipped (cuts the cross-encoder load on first
+  #   query of a session; the runs are evaluated by label hits, not
+  #   judge logits)
+  # - synonym expansion off so the BM25 / dense pools compare on the
+  #   same surface form
+  retrieval_eval:
+    retrieval:
+      per_card_metrics:
+        compute_judge_scores: false
+      query_processing:
+        expand_synonyms: false

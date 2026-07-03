@@ -1,0 +1,25 @@
+{
+  "domain": "Romanian Traffic Code",
+  "version": "1.0",
+  "description": "Static ontology of categories for zero-shot NER extraction via GLiNER.",
+  "categories": [
+    { "name": "Participant la Trafic" },
+    { "name": "Tip Vehicul" },
+    { "name": "Infrastructură Rutieră" },
+    { "name": "Document Auto" },
+    { "name": "Autoritate Competentă" },
+    { "name": "Sancțiune Contravențională" },
+    { "name": "Infracțiune Rutieră" },
+    { "name": "Semnalizare Rutieră" },
+    { "name": "Regulă de Circulație" },
+    { "name": "Manevră în Trafic" },
+    { "name": "Procedură Administrativă" },
+    { "name": "Condiție Medicală și Psihologică" },
+    { "name": "Măsură de Retenție" },
+    { "name": "Stare Tehnică Vehicul" },
+    { "name": "Categorie Permis de Conducere" },
+    { "name": "Registru Informatic" },
+    { "name": "Categorie de Vârstă" },
+    { "name": "Obligație Legală" }
+  ]
+}

@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rag-backend"
+version = "0.1.0"
+description = "Optimised Romanian Traffic Code RAG"
+requires-python = ">=3.13"
+readme = "README.md"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+]
+
+[project.scripts]
+rag-cli = "rag_backend_cli.main:run"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["rag_backend*", "rag_backend_cli*"]
+
+[tool.pytest.ini_options]
+# Test discovery is scoped to tests/. Default pytest also walks the
+# source tree, which can pick up stray test_*.py files under src/;
+# pinning testpaths keeps collection predictable and fast.
+testpaths = ["tests"]
+
+# --strict-markers: an undeclared @pytest.mark.foo is a collection
+#   error, not a warning. Stops marker typos from silently
+#   de-selecting tests at runtime.
+# --strict-config: same discipline for the [tool.pytest.ini_options]
+#   block itself -- a typo here errors at startup instead of being
+#   silently ignored.
+addopts = [
+    "--strict-markers",
+    "--strict-config",
+]
+
+# pytest-asyncio "auto" mode: any `async def test_...` is treated as
+# an asyncio test without a per-test @pytest.mark.asyncio decorator.
+# The codebase is async end-to-end (asyncpg, async Neo4j driver, async
+# Qdrant), so auto-mode keeps the test files clean of boilerplate.
+asyncio_mode = "auto"
+
+# Custom marker registration. --strict-markers requires every marker
+# used in the suite to appear here.
+#
+# The `integration` marker tags tests that require live dev databases
+# (Neo4j with chapter-1 loaded, Postgres with the matching LawUnit
+# rows). Default `pytest` runs everything; CI runs that exclude
+# infrastructure-dependent tests use `pytest -m "not integration"`.
+markers = [
+    "integration: requires live dev databases (Neo4j + Postgres). Deselect with `-m 'not integration'`.",
+]

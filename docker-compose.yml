@@ -1,0 +1,254 @@
+# =============================================================================
+# Romanian Traffic Code RAG - service composition
+#
+# NETWORKS
+#   - data-net    : databases + stores. A normal bridge (not internal):
+#                   the python service shares this net AND needs the
+#                   internet, and a container cannot be on a mix of
+#                   internal + external nets and still reach out.
+#   - service-net : application-tier traffic (api <-> worker).
+#
+# SECRETS
+#   - Real Docker secrets, mounted read-only at /run/secrets/<name>.
+#   - The python app reads them via pydantic-settings `secrets_dir`.
+#     Each secret file is named to match a settings field (lowercased).
+#   - Postgres reads them via the official *_FILE convention.
+#   - Neo4j reads its password via NEO4J_AUTH_FILE - the officially
+#     documented Docker-secrets mechanism (Neo4j Operations Manual).
+#     The secret FILE must contain `user/password`, not a bare value;
+#     init-secrets.sh writes it in that form.
+#
+# GPU
+#   - GPU access uses the Compose Deploy spec `deploy.resources.
+#     reservations.devices` block - the form documented by Docker for
+#     `docker compose up` (it is NOT Swarm-only). count: all grants
+#     every host GPU; capabilities: [gpu] is mandatory.
+#
+#   - The GPU reservation lives on the `worker` service ONLY. API and
+#     worker share one image (layer-cache efficiency), so torch IS
+#     present in both /opt/venv copies; what differs is the IMPORT
+#     GRAPH at runtime. The API entrypoint composes `Container`, which
+#     never reaches into `providers/in_process/*` and therefore never
+#     executes `import torch` (LAW-1.c forbids that edge). The worker
+#     composes `LocalComputeContainer`, which does. Reserving a GPU on
+#     the API container would attach a device its process never asks
+#     for; the reservation lives where the imports do.
+#
+# DBOS SYSTEM DATABASE
+#   - DBOS owns workflow state in its own Postgres database, separate
+#     from the application database. Both databases live on the same
+#     Postgres instance (db-python); the DBOS database is created on
+#     first boot by `scripts/db-init/create-dbos-db.sh`, mounted into
+#     /docker-entrypoint-initdb.d/. DBOS migrates its own schema from
+#     there on first `DBOS.launch()`.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+networks:
+  service-net:
+    driver: bridge
+  data-net:
+    driver: bridge
+
+# -----------------------------------------------------------------------------
+secrets:
+  python_db_password:
+    file: ./.secrets/python_db_password
+  neo4j_auth:
+    file: ./.secrets/neo4j_auth
+  neo4j_password:
+    file: ./.secrets/neo4j_password
+  openai_api_key:
+    file: ./.secrets/openai_api_key
+  hf_token:
+    file: ./.secrets/hf_token
+
+# =============================================================================
+# MASTER BLUEPRINT (DRY anchor) - shared by python-rag-service & worker.
+#
+# DOES NOT include `deploy.resources.reservations.devices`. The worker
+# overrides that with its own GPU reservation; the API does not need it
+# (the API process never imports torch).
+# =============================================================================
+x-python-base: &python-base
+  build:
+    context: ./python-rag-service
+    dockerfile: Dockerfile
+    target: runtime
+  image: rag-python-service:local
+  networks:
+    - service-net
+    - data-net
+  depends_on:
+    db-python:
+      condition: service_healthy
+    vector-store:
+      condition: service_started
+    graph-store:
+      condition: service_healthy
+  secrets:
+    - python_db_password
+    - neo4j_password
+    - openai_api_key
+    - hf_token
+  environment:
+    # Non-secret config only. Secrets arrive via /run/secrets and are
+    # read by pydantic-settings(secrets_dir=...).
+    PYTHON_DATABASE_URL: ${PYTHON_DATABASE_URL}
+    QDRANT_HOST: vector-store
+    QDRANT_PORT: 6333
+    NEO4J_URI: ${NEO4J_URI}
+    NEO4J_USER: ${NEO4J_USER}
+    OLLAMA_HOST: http://host.docker.internal:11434
+    HF_HOME: /app/cache/huggingface
+    FASTEMBED_CACHE_DIR: /app/cache/fastembed
+  volumes:
+    - ./python-rag-service/data:/app/data
+    - hf_cache:/app/cache
+    # Source bind-mounts (src/) live ONLY in docker-compose.override.yaml,
+    # so the production image is exercised by a no-override `up`.
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  restart: unless-stopped
+
+# =============================================================================
+services:
+
+  # ---------------------------------------------------------------------------
+  # Application database (metadata, cache records, law units)
+  # ALSO hosts the DBOS system database, created by the init script on
+  # first boot of a fresh data directory.
+  # ---------------------------------------------------------------------------
+  db-python:
+    image: postgres:17-alpine
+    container_name: db-python
+    networks:
+      - data-net
+    secrets:
+      - python_db_password
+    environment:
+      POSTGRES_USER: ${PYTHON_DB_USER}
+      POSTGRES_PASSWORD_FILE: /run/secrets/python_db_password
+      POSTGRES_DB: ${PYTHON_DB_NAME}
+      # Propagated to the init script so the DB name has ONE home
+      # (settings.DBOS_SYSTEM_DATABASE_NAME defaults to "dbos"; this
+      # env var is read by create-dbos-db.sh).
+      DBOS_SYSTEM_DATABASE_NAME: ${DBOS_SYSTEM_DATABASE_NAME:-dbos}
+    ports:
+      - "${PYTHON_DB_PORT}:5432"
+    volumes:
+      - python_metadata_data:/var/lib/postgresql/data
+      # Postgres image executes scripts in /docker-entrypoint-initdb.d/
+      # exactly once, when initializing a brand-new data directory.
+      # The script creates the DBOS system database alongside the
+      # application database.
+      - ./scripts/db-init/create-dbos-db.sh:/docker-entrypoint-initdb.d/10-create-dbos-db.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PYTHON_DB_USER} -d ${PYTHON_DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Vector store
+  # ---------------------------------------------------------------------------
+  vector-store:
+    image: qdrant/qdrant:latest
+    container_name: qdrant-vector
+    networks:
+      - data-net
+    ports:
+      - "${QDRANT_HOST_PORT}:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    # No healthcheck: the qdrant image ships without a shell or curl,
+    # so there is no reliable in-container probe. Qdrant starts in
+    # well under a second; the python service depends on it with
+    # `service_started` and surfaces a clear error if it is unreachable.
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Graph store. Password is supplied via NEO4J_AUTH_FILE pointing at a
+  # mounted Docker secret - the documented native mechanism, so no
+  # entrypoint shim is needed. The secret file contains `user/password`.
+  # ---------------------------------------------------------------------------
+  graph-store:
+    image: neo4j:5
+    container_name: neo4j-graph
+    networks:
+      - data-net
+    secrets:
+      - neo4j_auth
+    environment:
+      NEO4J_AUTH_FILE: /run/secrets/neo4j_auth
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    volumes:
+      - neo4j_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:7474 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # The FastAPI RAG service. NO GPU reservation: the API process never
+  # imports torch (the image carries it for layer-sharing with the
+  # worker, but `runtime/container.py` has no edge into providers/in_process).
+  # If retrieval ever needs query-time inference, it routes through the
+  # network gateway (Container.provider_gateway), not the in-process
+  # leg which lives only on LocalComputeContainer.
+  # ---------------------------------------------------------------------------
+  python-rag-service:
+    <<: *python-base
+    container_name: python-rag-service
+    command: ["python", "-m", "uvicorn", "rag_backend.entrypoints.api:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "${PYTHON_API_PORT}:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  # ---------------------------------------------------------------------------
+  # DBOS worker - dequeues workflows from the workload queue and runs
+  # them. Same image as the FastAPI service; the worker entrypoint
+  # composes LocalComputeContainer (which adds the weight-bearing
+  # compute machinery on top of the base Container).
+  #
+  # GPU RESERVATION lives here (and only here): the worker is the
+  # process that loads torch and embeddings. concurrency=1 on the
+  # workload queue gates GPU contention internally -- one workflow in
+  # flight at a time, GPU-bound work serializes naturally.
+  #
+  # DBOS owns the dequeue loop. There is no poll-and-claim from a
+  # hand-rolled queue table anymore.
+  # ---------------------------------------------------------------------------
+  worker:
+    <<: *python-base
+    container_name: worker
+    command: ["python", "-m", "rag_backend.entrypoints.worker"]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            # No `count` / `device_ids`: when neither is set, Docker
+            # reserves ALL host GPUs. Stating `count: all` explicitly
+            # is also valid, but it can serialize to `count: -1`
+            # through YAML-anchor merging, which is undocumented and
+            # fragile.
+            - driver: nvidia
+              capabilities: [gpu]
+
+# =============================================================================
+volumes:
+  python_metadata_data:
+  qdrant_data:
+  neo4j_data:
+  hf_cache:

@@ -1,0 +1,77 @@
+# ====================================================================
+# GLOBAL SECRETS & CREDENTIALS (THE VAULT)
+# ====================================================================
+.secrets/
+.env
+.env.local
+.env.*.local
+.env.old
+*.pem
+*.key
+
+# ====================================================================
+# GENERAL / OS SPECIFIC
+# ====================================================================
+.DS_Store
+Thumbs.db
+ehthumbs.db
+desktop.ini
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.log
+*.tmp
+*.bak
+*.swp
+*.swo
+
+# ====================================================================
+# IDE SPECIFIC (VS Code / IntelliJ)
+# ====================================================================
+.vscode/
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# ====================================================================
+# DOCKER & INFRASTRUCTURE
+# ====================================================================
+.docker/
+*/.dockerignore
+docker-volumes/
+docker_postgres_data/
+docker-compose.override.yml
+docker-compose.override.yaml
+docker-compose.local.yml
+docker-compose.local.yaml
+
+# ====================================================================
+# AI MICROSERVICE (Python / FastAPI)
+# ====================================================================
+# Environment
+__pycache__/
+*.py[cod]
+*$py.class
+python-rag-service/.venv/
+python-rag-service/venv/
+python-rag-service/env/
+
+# Testing & Linting
+python-rag-service/.pytest_cache/
+python-rag-service/.mypy_cache/
+python-rag-service/.ruff_cache/
+python-rag-service/.coverage
+python-rag-service/htmlcov/
+
+# Logs & Cache
+python-rag-service/cache/
+python-rag-service/logs/
+python-rag-service/cached_programs/
+
+# Data & Persistence
+python-rag-service/data/local_vdb/
+python-rag-service/data/*.db
+python-rag-service/data/*.sqlite
+python-rag-service/data/*.sqlite3

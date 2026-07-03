@@ -1,0 +1,11 @@
+{
+  "corpus_id": "codul_rutier",
+  "version_hash": "9e821e5d8ca776e444de11664c03e7aab93e886167d81b06a056f2409cc88c83",
+  "fetch_date": "2026-06-16T19:30:31.869411+00:00",
+  "source_url": "https://legislatie.just.ro/Public/DetaliiDocument/37315",
+  "files": {
+    "capitolul1.txt": "790bb33e7ffc5c4a75629cfcf393bc231aee096a394c377347e84d975baf441c",
+    "capitolul2.txt": "6ebe52c5f1ff9d66065152b8bbd41944f4b491d1e10f5e97de8f4044f19455ba",
+    "capitolul3.txt": "e77571470998062ce7923f145c381eea09b011f17b3078e9910ca35abe98f7b0"
+  }
+}

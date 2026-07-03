@@ -1,0 +1,20 @@
+version: "0.1"
+domain: "ro-traffic-code"
+# Keys are pre-normalized (NFC + diacritic-translated, lowercase form).
+# Each value is the list of expansions returned by SynonymExpander;
+# the engine does NOT prepend the key itself, so list only true
+# variations.
+entries:
+  amenda:
+    - sancțiune
+    - penalitate
+  contravenție:
+    - abatere
+  permis de conducere:
+    - permis auto
+    - carnet de șofer
+  viteză:
+    - velocitate
+  vehicul:
+    - autovehicul
+    - mașină
