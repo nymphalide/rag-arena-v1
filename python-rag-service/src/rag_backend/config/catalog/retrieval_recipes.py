@@ -186,6 +186,33 @@ NAMED_RECIPES["hybrid_rrf_dense_and_graph"] = RetrieverConfig(
     ),
 )
 
+NAMED_RECIPES["hybrid_rrf_dense_and_sparse"] = RetrieverConfig(
+    recipe_name="hybrid_rrf_dense_and_sparse",
+    top_n=100, top_k=10,
+    params=HybridRRFParams(
+        kind="hybrid_rrf",
+        children=[
+            NAMED_RECIPES["dense_late_chunking_bge"],
+            NAMED_RECIPES["sparse_bm25"],
+        ],
+        k=60,
+    ),
+)
+
+NAMED_RECIPES["hybrid_rrf_dense_quote_sparse"] = RetrieverConfig(
+    recipe_name="hybrid_rrf_dense_quote_sparse",
+    top_n=100, top_k=10,
+    params=HybridRRFParams(
+        kind="hybrid_rrf",
+        children=[
+            NAMED_RECIPES["dense_late_chunking_bge"],
+            NAMED_RECIPES["quote_dense_late_chunking_bge"],
+            NAMED_RECIPES["sparse_bm25"],
+        ],
+        k=60,
+    ),
+)
+
 
 # Tidy up the loop-locals so they don't leak from the module namespace.
 del _profile
