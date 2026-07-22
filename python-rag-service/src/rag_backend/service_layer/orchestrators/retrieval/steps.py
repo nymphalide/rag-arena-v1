@@ -46,6 +46,7 @@ from rag_backend.core.rag.retrieval.types import (
     ProcessedQuery,
     RetrievedChunk,
     RunCard,
+    RunCardSummary,
     ScoredCandidate,
 )
 
@@ -377,6 +378,7 @@ class MetricsSteps(DBOSConfiguredInstance):
 
         return CrossCardMetrics(
             pairwise_rbo=pairwise,
+            summaries=_build_summaries(pairs),
             best_card_by_top_1_judge=best_wf_id,
         )
 
@@ -430,7 +432,7 @@ class MetricsSteps(DBOSConfiguredInstance):
 
 
 # =============================================================================
-# Pure helper: rank-with-ties group reconstruction (used by cross_card)
+# Pure helpers used by cross_card
 # =============================================================================
 
 
@@ -449,6 +451,20 @@ def _tied_groups_by_score(chunks: Sequence[RetrievedChunk]) -> List[List[str]]:
             current_score = c.score
     groups.append(current)
     return groups
+
+
+def _build_summaries(
+    id_card_pairs: Sequence[Tuple[str, RunCard]],
+) -> Mapping[str, RunCardSummary]:
+    return {
+        wf_id: RunCardSummary(
+            workflow_id=wf_id,
+            recipe_name=card.recipe_snapshot.recipe_name,
+            query=card.query,
+            cache_key=card.shared.cache_key,
+        )
+        for wf_id, card in id_card_pairs
+    }
 
 
 # =============================================================================

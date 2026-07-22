@@ -13,8 +13,10 @@ from rag_backend.core.models.retrieval_config import (
     RetrievalConfig,
 )
 from rag_backend.core.rag.retrieval.exceptions import (
+    CacheKeyDriftError,
     DuplicateWorkflowIdsError,
     JudgeProfileDriftError,
+    QueryDriftError,
     RerankerSettingDriftError,
 )
 from rag_backend.core.rag.retrieval.types import (
@@ -271,6 +273,8 @@ async def compute_cross_metrics(
         raise DuplicateWorkflowIdsError(workflow_ids)
 
     id_card_pairs = await b.metrics.fetch_cards_by_workflow_ids(workflow_ids)
+    _validate_cache_key_uniformity(id_card_pairs)
+    _validate_query_uniformity(id_card_pairs)
     _validate_judge_profile_uniformity(id_card_pairs)
     _validate_reranker_setting_uniformity(id_card_pairs)
 
@@ -304,3 +308,19 @@ def _validate_reranker_setting_uniformity(
     }
     if len(distinct) > 1:
         raise RerankerSettingDriftError(snapshots)
+
+
+def _validate_query_uniformity(
+    id_card_pairs: List[tuple],
+) -> None:
+    queries = [card.query for _, card in id_card_pairs]
+    if len(set(queries)) > 1:
+        raise QueryDriftError(queries)
+
+
+def _validate_cache_key_uniformity(
+    id_card_pairs: List[tuple],
+) -> None:
+    cache_keys = [card.shared.cache_key for _, card in id_card_pairs]
+    if len(set(cache_keys)) > 1:
+        raise CacheKeyDriftError(cache_keys)
