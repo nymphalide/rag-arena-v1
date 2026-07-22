@@ -165,6 +165,16 @@ class HybridRRFParams(BaseModel):
                 )
         return self
 
+    @model_validator(mode="after")
+    def _distinct_child_recipe_names(self) -> "HybridRRFParams":
+        names = [c.recipe_name for c in self.children]
+        if len(set(names)) != len(names):
+            raise ValueError(
+                f"HybridRRFParams.children must have distinct recipe_names "
+                f"(arm identifiers must be unique); got {names!r}."
+            )
+        return self
+
 
 RecipeParams = Annotated[
     Union[
