@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     NEO4J_URI: Optional[str] = None
     NEO4J_USER: Optional[str] = None
     OLLAMA_HOST: str = "http://localhost:11434"
+    AWS_REGION: str = "eu-central-1"
     USE_CUDA: bool = True
     INGESTION_BATCH_SIZE: int = 50
 
@@ -31,8 +32,14 @@ class Settings(BaseSettings):
     neo4j_password: Optional[str] = None
     openai_api_key: Optional[str] = None
     hf_token: Optional[str] = None
+    aws_access_key_id: Optional[str] = None
+    aws_secret_access_key: Optional[str] = None
+    aws_session_token: Optional[str] = None
 
-    @field_validator('python_db_password', 'neo4j_password', 'openai_api_key', 'hf_token')
+    @field_validator(
+        'python_db_password', 'neo4j_password', 'openai_api_key', 'hf_token',
+        'aws_access_key_id', 'aws_secret_access_key', 'aws_session_token',
+    )
     @classmethod
     def strip_whitespace_from_secrets(cls, v: Optional[str]) -> Optional[str]:
         if v is not None:

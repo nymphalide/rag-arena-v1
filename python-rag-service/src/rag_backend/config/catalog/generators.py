@@ -21,6 +21,14 @@ NAMED_GENERATORS: Dict[str, GenerationStrategyConfig] = {
         top_p=0.9,
         max_concurrent_requests=2,
     ),
+    "claude_haiku_4_5_bedrock_deterministic": NetworkGenerationProfile(
+        type="network_generation",
+        provider="bedrock",
+        model="eu.anthropic.claude-haiku-4-5-20251001-v1:0",
+        temperature=0.0,
+        top_p=0.9,
+        max_concurrent_requests=2,
+    ),
 }
 
 
