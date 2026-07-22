@@ -6,7 +6,7 @@ from rag_backend.core.models.inference.profiles import (
     NetworkGenerationProfile,
     NetworkVectorProfile,
 )
-from rag_backend.providers.network.network_config import NetworkConfig
+from rag_backend.providers.network.network_config import OllamaConfig
 
 
 logger = logging.getLogger(__name__)
@@ -18,8 +18,8 @@ class OllamaAdapter:
     Translates the system's agnostic prompt requests into Ollama's specific JSON structure.
     """
 
-    def __init__(self, network_config: NetworkConfig) -> None:
-        self.client = AsyncClient(host=network_config.ollama_host)
+    def __init__(self, config: OllamaConfig) -> None:
+        self.client = AsyncClient(host=config.host)
 
     async def generate(
         self,
