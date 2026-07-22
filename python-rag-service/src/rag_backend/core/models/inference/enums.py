@@ -8,6 +8,7 @@ class NetworkProvider(str, Enum):
     OLLAMA = "ollama"
     OPENAI = "openai"
     ANTHROPIC = "anthropic"
+    BEDROCK = "bedrock"
 
 
 class InProcessProvider(str, Enum):
