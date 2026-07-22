@@ -54,9 +54,21 @@ write_secret "neo4j_password" "neo4j_secure_pass"
 write_secret "hf_token"       "REPLACE_ME_with_huggingface_token"
 write_secret "openai_api_key" "UNUSED_placeholder_until_openai_is_added"
 
+# AWS Bedrock (optional). Written as empty files so a deployer without
+# AWS keys still gets a clean stack up: the composition root sees
+# empty (falsy) credentials, builds no BedrockConfig, and only the
+# Ollama generator is reachable. Populate the two files after
+# generating an IAM user access key in the AWS console; the Bedrock
+# generator then becomes reachable on the next process restart.
+write_secret "aws_access_key_id"     ""
+write_secret "aws_secret_access_key" ""
+
 echo ""
 echo "Done."
 echo "  -> Edit  $SECRETS_DIR/hf_token  with your real HuggingFace token."
+echo "  -> Optional: to enable AWS Bedrock, populate"
+echo "     $SECRETS_DIR/aws_access_key_id and $SECRETS_DIR/aws_secret_access_key"
+echo "     with the values from an AWS IAM user access key."
 echo ""
 echo "If you ever CHANGE a DB password, editing the secret is not enough -"
 echo "Postgres only reads it when first initialising an empty volume. Run"

@@ -41,6 +41,7 @@ neo4j
 
 # --- AI & Extractors ---
 ollama
+aioboto3>=13.0
 gliner
 fastembed-gpu>=0.4.0
 scikit-learn>=1.3.0

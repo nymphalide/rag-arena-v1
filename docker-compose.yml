@@ -62,6 +62,10 @@ secrets:
     file: ./.secrets/openai_api_key
   hf_token:
     file: ./.secrets/hf_token
+  aws_access_key_id:
+    file: ./.secrets/aws_access_key_id
+  aws_secret_access_key:
+    file: ./.secrets/aws_secret_access_key
 
 # =============================================================================
 # MASTER BLUEPRINT (DRY anchor) - shared by python-rag-service & worker.
@@ -91,6 +95,8 @@ x-python-base: &python-base
     - neo4j_password
     - openai_api_key
     - hf_token
+    - aws_access_key_id
+    - aws_secret_access_key
   environment:
     # Non-secret config only. Secrets arrive via /run/secrets and are
     # read by pydantic-settings(secrets_dir=...).
@@ -100,6 +106,7 @@ x-python-base: &python-base
     NEO4J_URI: ${NEO4J_URI}
     NEO4J_USER: ${NEO4J_USER}
     OLLAMA_HOST: http://host.docker.internal:11434
+    AWS_REGION: ${AWS_REGION:-eu-central-1}
     HF_HOME: /app/cache/huggingface
     FASTEMBED_CACHE_DIR: /app/cache/fastembed
   volumes:
