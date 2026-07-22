@@ -50,6 +50,32 @@ class RerankerSettingDriftError(Exception):
         )
 
 
+class QueryDriftError(Exception):
+    """Cards under comparison disagree on the query.
+    """
+
+    def __init__(self, queries: Sequence[str]) -> None:
+        self.queries = tuple(queries)
+        super().__init__(
+            f"Cross-card metrics require a uniform query across cards "
+            f"(RBO between rankings of different queries is undefined); "
+            f"got {len(set(queries))} distinct queries."
+        )
+
+
+class CacheKeyDriftError(Exception):
+    """Cards under comparison disagree on the ingested collection.
+    """
+
+    def __init__(self, cache_keys: Sequence[str]) -> None:
+        self.cache_keys = tuple(cache_keys)
+        super().__init__(
+            f"Cross-card metrics require a uniform cache_key across "
+            f"cards (comparing rankings over different corpora is not "
+            f"meaningful); got {len(set(cache_keys))} distinct keys."
+        )
+
+
 class DuplicateWorkflowIdsError(Exception):
     """The same workflow id appears more than once in a compare set."""
 

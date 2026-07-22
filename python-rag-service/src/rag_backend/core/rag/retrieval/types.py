@@ -18,12 +18,6 @@ from rag_backend.core.models.unit_type import UnitType
 
 class ProcessedQuery(BaseModel):
     """The output of the query-processing stage.
-
-    ``expansions`` carries only the new variations produced by the
-    synonym expander -- the normalized form is NOT prepended.
-    Consumers that want both prepend ``normalized`` themselves; the
-    contract keeps the expander honest about what it added (§1.9 of
-    the retrieval handoff).
     """
     model_config = ConfigDict(frozen=True)
 
@@ -65,12 +59,6 @@ QueryVector = Annotated[
 
 class PayloadFilter(BaseModel):
     """Payload-side filter for a Qdrant search.
-
-    All fields are Optional. The Qdrant adapter translates a filter
-    with N non-None fields into N ``FieldCondition``s under one
-    ``Filter(must=[...])``; an all-None filter translates to no
-    Qdrant filter at all. Extending the filter to a new payload key
-    is purely additive -- add the field, update the adapter.
     """
     model_config = ConfigDict(frozen=True)
 
@@ -81,12 +69,6 @@ class PayloadFilter(BaseModel):
 
 class PrefetchSpec(BaseModel):
     """One lane of a Qdrant native-hybrid prefetch.
-
-    Each lane is an independent search keyed against its own named
-    vector slot and filtered by its own payload filter -- the Qdrant
-    native hybrid does NOT implicitly partition by vector slot, so
-    the ``vector_type`` payload filter is what keeps content-side
-    and question-side points from mixing in a content-side hybrid.
     """
     model_config = ConfigDict(frozen=True)
 
@@ -98,11 +80,6 @@ class PrefetchSpec(BaseModel):
 
 class ScoredCandidate(BaseModel):
     """A single candidate id with its raw retriever score.
-
-    The score's scale is intrinsic to the producing retriever and
-    NOT comparable across retrievers. Cross-retriever comparability
-    is delivered by the rerank / judge / RBO layers (§1.6 of the
-    retrieval handoff).
     """
     model_config = ConfigDict(frozen=True)
 
@@ -117,13 +94,6 @@ class ScoredCandidate(BaseModel):
 
 class RetrievedChunk(BaseModel):
     """One chunk in a run card's results list.
-
-    ``score`` carries either the intrinsic retriever score
-    (pre-rerank) or the cross-encoder logit (post-rerank); the
-    card-level ``reranker_snapshot`` tells the consumer which scale
-    they hold. Mutation is by ``model_copy(update={"score": s})``;
-    the model is frozen so the rerank step's "swap the score" is
-    explicit and immutable.
     """
     model_config = ConfigDict(frozen=True)
 
@@ -136,12 +106,6 @@ class RetrievedChunk(BaseModel):
 
 class CardMetrics(BaseModel):
     """Per-card metrics. Every field is Optional.
-
-    A field is None when the run didn't produce it (no
-    ``target_unit_id`` -> no ``reciprocal_rank``; ``--no-judge`` ->
-    no judge scores). ``judge_profile_snapshot`` records the exact
-    profile the judge ran under, consumed by ``compute_cross_metrics``'
-    uniformity check.
     """
     model_config = ConfigDict(frozen=True)
 
@@ -155,41 +119,35 @@ class CardMetrics(BaseModel):
 
 class CardDiagnostics(BaseModel):
     """Per-card diagnostics, separated from metrics by purpose.
-
-    Diagnostics describe the *run* (score spread of the retrieved
-    pool, etc.); metrics describe the *result quality*. The split
-    keeps cross-card metric reasoning from accidentally consuming
-    run-shape signals.
     """
     model_config = ConfigDict(frozen=True)
 
     score_spread: Optional[float] = None
 
 
+class RunCardSummary(BaseModel):
+    """Compact identification of one RunCard for cross-card comparison output."""
+    model_config = ConfigDict(frozen=True)
+
+    workflow_id: str
+    recipe_name: str
+    query: str
+    cache_key: str
+
+
 class CrossCardMetrics(BaseModel):
     """Pairwise / aggregate metrics across multiple cards.
-
-    Returned by ``compute_cross_metrics`` over a set of completed
-    retrieve_* workflow ids. ``pairwise_rbo`` is keyed by the
-    unordered pair of workflow ids (lex-ordered tuple);
-    ``best_card_by_top_1_judge`` is the argmax workflow id under
-    the reranker-uniformity precondition (§1.6).
     """
     model_config = ConfigDict(frozen=True)
 
     pairwise_rbo: Mapping[Tuple[str, str], float]
+    summaries: Mapping[str, RunCardSummary] = Field(default_factory=dict)
     best_card_by_top_1_judge: Optional[str] = None
-    schema_version: Literal["1"] = "1"
+    schema_version: Literal["1", "2"] = "2"
 
 
 class RunCard(BaseModel):
     """The durable output of one retrieve_* workflow.
-
-    Identified upstream by the workflow id under which it was
-    produced. ``reranker_snapshot`` records whether and which
-    reranker ordered the chunks -- consumed by ``compute_cross_metrics``
-    to validate reranker-setting uniformity across compared cards
-    (§1.6 of the retrieval handoff).
     """
     model_config = ConfigDict(frozen=True)
 
