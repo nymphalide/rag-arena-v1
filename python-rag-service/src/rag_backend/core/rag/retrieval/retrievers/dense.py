@@ -54,4 +54,6 @@ class DenseRetriever:
 
         if len(child_runs) == 1:
             return list(child_runs[0])[: retriever_config.top_n]
-        return rrf_fuse(child_runs, k=params.rrf_k)[: retriever_config.top_n]
+        return list(
+            rrf_fuse(child_runs, k=params.rrf_k).candidates
+        )[: retriever_config.top_n]
