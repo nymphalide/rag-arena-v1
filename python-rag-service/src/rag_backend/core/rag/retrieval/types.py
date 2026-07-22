@@ -87,6 +87,30 @@ class ScoredCandidate(BaseModel):
     score: float
 
 
+class ArmContribution(BaseModel):
+    """One arm's contribution to a fused candidate: which arm, at what 1-indexed rank."""
+    model_config = ConfigDict(frozen=True)
+
+    arm: str
+    rank: int = Field(ge=1)
+
+
+class FusionProvenance(BaseModel):
+    """Per-run record of which arms fed a fusion and where each surviving candidate ranked in each arm."""
+    model_config = ConfigDict(frozen=True)
+
+    arms: Sequence[str]
+    per_chunk_contributions: Mapping[str, Sequence[ArmContribution]]
+
+
+class FusionResult(BaseModel):
+    """Return value of ``rrf_fuse`` and of ``HybridRRFRetriever.retrieve``: fused candidates paired with their arm provenance."""
+    model_config = ConfigDict(frozen=True)
+
+    candidates: Sequence[ScoredCandidate]
+    provenance: FusionProvenance
+
+
 # =============================================================================
 # Run-output DTOs
 # =============================================================================
@@ -158,4 +182,5 @@ class RunCard(BaseModel):
     metrics: CardMetrics
     diagnostics: CardDiagnostics
     shared: SharedRetrievalConfig
-    schema_version: Literal["1"] = "1"
+    fusion_provenance: Optional[FusionProvenance] = None
+    schema_version: Literal["1", "2"] = "2"
