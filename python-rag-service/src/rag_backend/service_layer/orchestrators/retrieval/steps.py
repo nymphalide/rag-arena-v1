@@ -36,6 +36,7 @@ from rag_backend.core.rag.retrieval.query_processing import (
     SynonymExpander,
 )
 from rag_backend.core.rag.retrieval.reranker import CrossEncoderReranker
+from rag_backend.core.rag.retrieval.retrievers.hybrid_rrf import HybridRRFRetriever
 from rag_backend.core.rag.retrieval.retrievers.retriever_protocol import (
     RetrieverProtocol,
 )
@@ -43,6 +44,7 @@ from rag_backend.core.rag.retrieval.types import (
     CardDiagnostics,
     CardMetrics,
     CrossCardMetrics,
+    FusionResult,
     ProcessedQuery,
     RetrievedChunk,
     RunCard,
@@ -64,14 +66,6 @@ UoWFactory = Callable[[], Awaitable[UnitOfWorkPort]]
 @DBOS.dbos_class()
 class QueryProcessingSteps(DBOSConfiguredInstance):
     """Step view of the three query-processing engines.
-
-    Each step body is a one-line forward to its engine. Engine sync /
-    async-ness flows up: ``normalize`` and ``expand_synonyms`` are
-    sync (sync engines underneath); ``extract_concepts`` is async
-    (the extractor port is async). Workflow bodies call the sync
-    ones without ``await``, the async one with ``await`` — matching
-    the existing ingestion pattern (``validate_manifest`` sync vs.
-    ``upsert_lawunit_batch`` async).
     """
 
     def __init__(
@@ -108,9 +102,14 @@ class QueryProcessingSteps(DBOSConfiguredInstance):
 @DBOS.dbos_class()
 class RetrievalSteps(DBOSConfiguredInstance):
 
-    def __init__(self, retrievers: Mapping[str, RetrieverProtocol]) -> None:
+    def __init__(
+        self,
+        retrievers: Mapping[str, RetrieverProtocol],
+        hybrid: HybridRRFRetriever,
+    ) -> None:
         super().__init__("retrieval.retrieval")
         self._retrievers = dict(retrievers)
+        self._hybrid = hybrid
 
     @DBOS.step()
     async def dense_retrieve(
@@ -186,10 +185,8 @@ class RetrievalSteps(DBOSConfiguredInstance):
         pq: ProcessedQuery,
         cfg: RetrieverConfig,
         collection_name: str,
-    ) -> List[ScoredCandidate]:
-        return list(
-            await self._retrievers["hybrid_rrf"].retrieve(pq, cfg, collection_name)
-        )
+    ) -> FusionResult:
+        return await self._hybrid.retrieve(pq, cfg, collection_name)
 
 
 # =============================================================================
