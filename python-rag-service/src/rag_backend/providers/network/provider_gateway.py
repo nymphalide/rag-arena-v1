@@ -83,8 +83,18 @@ class ProviderGateway:
                 # Extract the class from the module
                 adapter_class = getattr(module, class_name)
 
+                # Sub-config lookup: each adapter receives only its own sub-config.
+                # Naming convention: provider="ollama" -> network_config.ollama.
+                provider_config = getattr(self._network_config, provider_lower, None)
+                if provider_config is None:
+                    raise ValueError(
+                        f"Provider {provider!r} adapter requested but no "
+                        f"{class_name.replace('Adapter', 'Config')} was provided "
+                        f"in NetworkConfig. Check settings.py and deployment secrets."
+                    )
+
                 # Instantiate the adapter and cache it for future calls
-                self._adapters[provider_lower] = adapter_class(self._network_config)
+                self._adapters[provider_lower] = adapter_class(provider_config)
                 logger.info(f"Dynamically loaded Provider adapter: {class_name}")
 
             except ImportError:
