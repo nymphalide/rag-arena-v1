@@ -131,13 +131,15 @@ async def _compose_retrieval_bundle(
     # The hybrid registry deliberately excludes "hybrid_rrf" -- second
     # line of defense on top of the HybridRRFParams validator (§1.4).
     hybrid = HybridRRFRetriever(retrievers=primitive_retrievers)
-    all_retrievers = {**primitive_retrievers, "hybrid_rrf": hybrid}
 
     # ---- 5. Reranker engine ------------------------------------------------
     reranker_engine = CrossEncoderReranker(reranker_port=inference_service)
 
     # ---- 6. Step classes ---------------------------------------------------
-    retrieval_steps = RetrievalSteps(retrievers=all_retrievers)
+    retrieval_steps = RetrievalSteps(
+        retrievers=primitive_retrievers,
+        hybrid=hybrid,
+    )
     reranker_steps = RerankerSteps(reranker=reranker_engine)
     hydration_steps = HydrationSteps(uow_factory=uow_factory)
     metrics_steps = MetricsSteps(
@@ -149,9 +151,9 @@ async def _compose_retrieval_bundle(
     labels_steps = LabelsSteps(uow_factory=uow_factory)
 
     logger.info(
-        "Retrieval bundle composed: %d retrievers (incl. hybrid), "
+        "Retrieval bundle composed: %d primitive retrievers + hybrid_rrf, "
         "judge profile=%r, collection_prefix=%r.",
-        len(all_retrievers),
+        len(primitive_retrievers),
         _DEFAULT_JUDGE_RERANKER_NAME,
         collection_prefix,
     )
