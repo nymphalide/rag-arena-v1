@@ -18,7 +18,11 @@ from rag_backend.persistence.graph.neo4j_repository import Neo4jRepository
 from rag_backend.persistence.relational.schema import PostgresRelationalSchema
 from rag_backend.persistence.relational.unit_of_work import PostgresUnitOfWork
 from rag_backend.persistence.vector.qdrant_vector_store import QdrantVectorStore
-from rag_backend.providers.network.network_config import NetworkConfig
+from rag_backend.providers.network.network_config import (
+    BedrockConfig,
+    NetworkConfig,
+    OllamaConfig,
+)
 from rag_backend.providers.network.provider_gateway import ProviderGateway
 
 logger = logging.getLogger(__name__)
@@ -116,7 +120,19 @@ class Container(containers.DeclarativeContainer):
     qdrant_collection_prefix = providers.Object(settings.QDRANT_COLLECTION_PREFIX)
 
     network_config = providers.Object(
-        NetworkConfig(ollama_host=settings.OLLAMA_HOST)
+        NetworkConfig(
+            ollama=OllamaConfig(host=settings.OLLAMA_HOST),
+            bedrock=(
+                BedrockConfig(
+                    region=settings.AWS_REGION,
+                    access_key_id=settings.aws_access_key_id,
+                    secret_access_key=settings.aws_secret_access_key,
+                    session_token=settings.aws_session_token,
+                )
+                if settings.aws_access_key_id and settings.aws_secret_access_key
+                else None
+            ),
+        )
     )
 
     # 3. Network gateway
