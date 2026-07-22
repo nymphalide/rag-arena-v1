@@ -17,11 +17,14 @@ from rag_backend.config.catalog.retrieval_recipes import (
 )
 from rag_backend.core.models.retrieval_config import CrossCardMetricsConfig
 from rag_backend.core.ports.relational import UnitOfWorkPort
-from rag_backend.core.rag.retrieval.exceptions import DuplicateWorkflowIdsError
+from rag_backend.core.rag.retrieval.exceptions import (
+    CacheKeyDriftError,
+    DuplicateWorkflowIdsError,
+    QueryDriftError,
+)
 from rag_backend.core.rag.retrieval.types import RunCard
 from rag_backend.resolution.retrieval_config import resolve_retrieval_config
 from rag_backend.service_layer.orchestrators.retrieval.invoke import (
-    fetch_run_card,
     submit_compute_cross_metrics,
     submit_retrieve,
 )
@@ -309,7 +312,11 @@ def search_compare(
             wf_id, metrics = await submit_compute_cross_metrics(
                 list(workflow_ids), cross_config,
             )
-        except DuplicateWorkflowIdsError as e:
+        except (
+            DuplicateWorkflowIdsError,
+            CacheKeyDriftError,
+            QueryDriftError,
+        ) as e:
             typer.secho(f"[COMPARE] {e}", fg=typer.colors.RED)
             raise typer.Exit(code=2)
         except KeyboardInterrupt:
@@ -323,30 +330,53 @@ def search_compare(
             typer.echo(metrics.model_dump_json(indent=2))
             return
 
-        typer.secho(f"compute_cross_metrics workflow_id: {wf_id}",
-                    fg=typer.colors.CYAN, bold=True)
+        # Letter labels in input order. Uniformity validators guarantee
+        # that query and cache_key are constant across summaries, so they
+        # hoist to the header rather than repeating per row.
+        id_to_label = {wf: chr(ord("A") + i) for i, wf in enumerate(workflow_ids)}
+        head_summary = metrics.summaries[workflow_ids[0]]
+        recipe_col_w = max(
+            len(metrics.summaries[wf].recipe_name) for wf in workflow_ids
+        )
+
+        typer.secho(
+            f"compute_cross_metrics workflow_id: {wf_id}",
+            fg=typer.colors.CYAN, bold=True,
+        )
+
+        typer.echo("")
+        typer.secho("runs:", fg=typer.colors.CYAN)
+        for wf in workflow_ids:
+            summary = metrics.summaries[wf]
+            typer.echo(
+                f"  {id_to_label[wf]}  "
+                f"{summary.recipe_name.ljust(recipe_col_w)}   "
+                f"wf: {wf[:12]}…"
+            )
+
+        typer.echo("")
+        typer.echo(f"{'query:':<12}{head_summary.query}")
+        typer.echo(f"{'cache_key:':<12}{head_summary.cache_key[:12]}…")
+
         typer.echo("")
         typer.secho("pairwise RBO:", fg=typer.colors.CYAN)
-        for (wf_a, wf_b), rbo in sorted(metrics.pairwise_rbo.items()):
-            typer.echo(f"  {wf_a[:12]}...  {wf_b[:12]}...  {rbo:.4f}")
+        labeled_pairs = sorted(
+            (id_to_label[a], id_to_label[b], rbo)
+            for (a, b), rbo in metrics.pairwise_rbo.items()
+        )
+        for la, lb, rbo in labeled_pairs:
+            typer.echo(f"  {la} ↔ {lb}  {rbo:.4f}")
 
-        # Resolve the winner's recipe name via fetch_run_card.
+        typer.echo("")
         if metrics.best_card_by_top_1_judge is not None:
             winner_id = metrics.best_card_by_top_1_judge
-            try:
-                winner_card = await fetch_run_card(winner_id)
-                recipe_name = winner_card.recipe_snapshot.recipe_name
-            except Exception as e:  # noqa: BLE001
-                # Non-fatal: print the id, note the lookup failure.
-                recipe_name = f"<lookup failed: {e}>"
-            typer.echo("")
+            winner = metrics.summaries[winner_id]
             typer.secho(
-                f"best_card_by_top_1_judge: {winner_id} "
-                f"(recipe: {recipe_name})",
+                f"best_card_by_top_1_judge: {id_to_label[winner_id]} "
+                f"({winner.recipe_name})",
                 fg=typer.colors.GREEN, bold=True,
             )
         else:
-            typer.echo("")
             typer.echo(
                 "best_card_by_top_1_judge: <none> "
                 "(no judge scores in compared cards)"
