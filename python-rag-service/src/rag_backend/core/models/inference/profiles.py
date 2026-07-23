@@ -66,8 +66,25 @@ class BaseVectorProfile(BaseInferenceProfile):
 
 class BaseGenerationProfile(BaseInferenceProfile):
     """Abstract base for text generation models."""
-    temperature: Optional[float] = Field(default=0.0, description="Controls output randomness")
-    top_p: Optional[float] = Field(default=0.9, description="Controls nucleus sampling variance")
+    temperature: Optional[float] = Field(
+        default=None,
+        description=(
+            "Softmax temperature. None means the profile does not set "
+            "this knob and the provider falls back to its model default. "
+            "Some providers (e.g. Bedrock for Claude 4+) reject requests "
+            "that specify both 'temperature' and 'top_p' -- profiles "
+            "must pick one."
+        ),
+    )
+    top_p: Optional[float] = Field(
+        default=None,
+        description=(
+            "Nucleus sampling cutoff. None means the profile does not "
+            "set this knob and the provider falls back to its model "
+            "default. See the 'temperature' note above on providers "
+            "that require mutual exclusion."
+        ),
+    )
     format: Optional[str] = Field(
         default=None,
         description=(
