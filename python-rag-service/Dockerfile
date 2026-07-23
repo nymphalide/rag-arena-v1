@@ -77,8 +77,11 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # onnxruntime and onnxruntime-gpu unpack into the SAME directory;
 # whichever is installed last keeps its shared library. Installing the
 # GPU build after Layer B's CPU `onnxruntime` keeps CUDAExecutionProvider.
+#   - onnxruntime-gpu 1.26.x: last CUDA-12 line. 1.27.0 dropped CUDA 12
+#     from the default PyPI wheel (switched to CUDA 13). Do not unpin
+#     without also moving the base image to nvidia/cuda:13.x.
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv pip install --reinstall-package onnxruntime-gpu "onnxruntime-gpu>=1.19"
+    uv pip install --reinstall-package onnxruntime-gpu "onnxruntime-gpu>=1.19,<1.27"
 
 # --- Layer D: the application itself -----------------------------------------
 COPY . .

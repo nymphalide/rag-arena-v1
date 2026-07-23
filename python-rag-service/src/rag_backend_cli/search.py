@@ -99,8 +99,17 @@ def _render_card(card: RunCard, workflow_id: str, json_output: bool) -> None:
     typer.secho("results:", fg=typer.colors.CYAN)
     for i, chunk in enumerate(card.chunks, start=1):
         preview = chunk.content.replace("\n", " ")
+        provenance_tag = ""
+        if card.fusion_provenance is not None:
+            contribs = card.fusion_provenance.per_chunk_contributions.get(
+                chunk.unit_id, ()
+            )
+            if contribs:
+                provenance_tag = "  " + " ".join(
+                    f"<{c.arm}:r={c.rank}>" for c in contribs
+                )
         typer.echo(
-            f"  {i:2d}. [{chunk.score:.4f}] {chunk.unit_id}  {preview}"
+            f"  {i:2d}. [{chunk.score:.4f}] {chunk.unit_id}{provenance_tag}  {preview}"
         )
 
     m = card.metrics

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Awaitable, Callable, Dict, List, Optional
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 
 from dbos import DBOS  # type: ignore
 
@@ -21,7 +21,9 @@ from rag_backend.core.rag.retrieval.exceptions import (
 )
 from rag_backend.core.rag.retrieval.types import (
     CrossCardMetrics,
+    FusionProvenance,
     ProcessedQuery,
+    RetrievedChunk,
     RunCard,
     ScoredCandidate,
 )
@@ -57,30 +59,13 @@ def bind_bundle(bundle: RetrievalBundle) -> None:
 
 
 # =============================================================================
-# Shared retrieve pipeline (used by all seven retrieve_* workflows)
+# Retrieve-pipeline private helpers
 # =============================================================================
 
 
-async def _run_retrieve_pipeline(
-    config_json: Dict[str, Any],
-    query: str,
-    target_unit_id: Optional[str],
-    retrieve_step: Callable[
-        [ProcessedQuery, "RetrievalConfig", str],
-        Awaitable[List[ScoredCandidate]],
-    ],
-) -> RunCard:
-    assert _bundle is not None, _UNBOUND_MSG
-    b = _bundle
-    cfg = decode_config(RetrievalConfig, config_json)
-    collection_name = derive_collection_name(
-        cache_key=cfg.shared.cache_key,
-        prefix=b.collection_name_prefix,
-    )
-
-    # 1. Query processing → ProcessedQuery.
-    #    Sync steps (normalize, expand_synonyms) called without await;
-    #    the async one (extract_concepts) with await.
+async def _prepare_query(
+    cfg: RetrievalConfig, query: str, b: RetrievalBundle,
+) -> ProcessedQuery:
     normalized = (
         b.query_processing.normalize(query)
         if cfg.query_processing.normalize
@@ -98,31 +83,48 @@ async def _run_retrieve_pipeline(
         if cfg.query_processing.extract_concepts
         else []
     )
-    pq = ProcessedQuery(
+    return ProcessedQuery(
         raw=query, normalized=normalized,
         expansions=expansions, concepts=concepts,
     )
 
-    # 2. Retrieve.
-    candidates = await retrieve_step(pq, cfg.retriever, collection_name)
 
-    # 3. Hydrate.
+def _prune_provenance_to(
+    chunks: Sequence[RetrievedChunk],
+    provenance: Optional[FusionProvenance],
+) -> Optional[FusionProvenance]:
+    if provenance is None:
+        return None
+    kept_ids = {c.unit_id for c in chunks}
+    return FusionProvenance(
+        arms=provenance.arms,
+        per_chunk_contributions={
+            uid: contribs
+            for uid, contribs in provenance.per_chunk_contributions.items()
+            if uid in kept_ids
+        },
+    )
+
+
+async def _finalize_run(
+    pq: ProcessedQuery,
+    cfg: RetrievalConfig,
+    query: str,
+    b: RetrievalBundle,
+    candidates: List[ScoredCandidate],
+    target_unit_id: Optional[str],
+    fusion_provenance: Optional[FusionProvenance] = None,
+) -> RunCard:
     chunks = await b.hydration.hydrate(candidates)
-
-    # 4. Optional rerank.
     if cfg.reranker is not None:
         chunks = await b.reranker.rerank(
             query=pq.normalized,
             chunks=chunks,
             profile=cfg.reranker.reranker_profile,
         )
-
-    # 5. Capture the full post-rerank ranking, then apply the workflow's cut.
-    #    Rank metrics consume the pool; judge / spread consume top_k.
     ranked_pool_ids = [c.unit_id for c in chunks]
     chunks = chunks[: cfg.retriever.top_k]
 
-    # 6. Per-card metrics + diagnostics.
     card_metrics, diagnostics = await b.metrics.per_card(
         query=pq.normalized,
         chunks=chunks,
@@ -131,7 +133,6 @@ async def _run_retrieve_pipeline(
         config=cfg.per_card_metrics,
     )
 
-    # 7. Optional label write (only when the caller supplied a target).
     if target_unit_id is not None:
         await b.labels.record_label(
             normalized_query=pq.normalized,
@@ -152,6 +153,31 @@ async def _run_retrieve_pipeline(
         metrics=card_metrics,
         diagnostics=diagnostics,
         shared=cfg.shared,
+        fusion_provenance=_prune_provenance_to(chunks, fusion_provenance),
+    )
+
+
+async def _run_retrieve_pipeline(
+    config_json: Dict[str, Any],
+    query: str,
+    target_unit_id: Optional[str],
+    retrieve_step: Callable[
+        [ProcessedQuery, RetrievalConfig, str],
+        Awaitable[List[ScoredCandidate]],
+    ],
+) -> RunCard:
+    assert _bundle is not None, _UNBOUND_MSG
+    b = _bundle
+    cfg = decode_config(RetrievalConfig, config_json)
+    collection_name = derive_collection_name(
+        cache_key=cfg.shared.cache_key,
+        prefix=b.collection_name_prefix,
+    )
+    pq = await _prepare_query(cfg, query, b)
+    candidates = await retrieve_step(pq, cfg.retriever, collection_name)
+    return await _finalize_run(
+        pq, cfg, query, b, candidates, target_unit_id,
+        fusion_provenance=None,
     )
 
 
@@ -247,9 +273,21 @@ async def retrieve_hybrid_rrf(
     target_unit_id: Optional[str],
 ) -> RunCard:
     assert _bundle is not None, _UNBOUND_MSG
-    return await _run_retrieve_pipeline(
-        config_json, query, target_unit_id,
-        retrieve_step=_bundle.retrieval.hybrid_rrf_retrieve,
+    b = _bundle
+    cfg = decode_config(RetrievalConfig, config_json)
+    collection_name = derive_collection_name(
+        cache_key=cfg.shared.cache_key,
+        prefix=b.collection_name_prefix,
+    )
+    pq = await _prepare_query(cfg, query, b)
+    fusion_result = await b.retrieval.hybrid_rrf_retrieve(
+        pq, cfg.retriever, collection_name,
+    )
+    return await _finalize_run(
+        pq, cfg, query, b,
+        candidates=list(fusion_result.candidates),
+        target_unit_id=target_unit_id,
+        fusion_provenance=fusion_result.provenance,
     )
 
 
