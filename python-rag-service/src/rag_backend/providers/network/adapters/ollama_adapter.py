@@ -83,13 +83,20 @@ class OllamaAdapter:
 
     @staticmethod
     def _build_config(profile: NetworkGenerationProfile) -> dict:
+        # Mirror the Bedrock adapter: only include sampling knobs the
+        # profile actually sets. Ollama tolerates receiving both, but
+        # forwarding a value the catalog didn't declare misrepresents
+        # the profile's intent (and drifts from the stricter Bedrock
+        # adapter's behavior).
+        options: dict = {}
+        if profile.temperature is not None:
+            options["temperature"] = profile.temperature
+        if profile.top_p is not None:
+            options["top_p"] = profile.top_p
         return {
             "model": profile.model,
             "format": profile.format,
-            "options": {
-                "temperature": profile.temperature,
-                "top_p": profile.top_p,
-            }
+            "options": options,
         }
 
     @staticmethod

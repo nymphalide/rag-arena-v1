@@ -140,14 +140,24 @@ class BedrockAdapter:
                 f"Nova additionalModelRequestFields) which is not implemented in "
                 f"this build."
             )
-        kwargs = {
+        # Build inferenceConfig from only the knobs the profile sets.
+        # Bedrock's Converse API rejects requests that specify both
+        # 'temperature' and 'topP' for some models (notably Claude 4+),
+        # so we never send a key the catalog left as None. If neither
+        # is set, omit inferenceConfig entirely and let the model use
+        # its provider-side defaults.
+        inference_config: dict = {}
+        if profile.temperature is not None:
+            inference_config["temperature"] = profile.temperature
+        if profile.top_p is not None:
+            inference_config["topP"] = profile.top_p
+
+        kwargs: dict = {
             "modelId": profile.model,
             "messages": [{"role": "user", "content": [{"text": prompt}]}],
-            "inferenceConfig": {
-                "temperature": profile.temperature,
-                "topP": profile.top_p,
-            },
         }
+        if inference_config:
+            kwargs["inferenceConfig"] = inference_config
         if system_prompt:
             kwargs["system"] = [{"text": system_prompt}]
         return kwargs
