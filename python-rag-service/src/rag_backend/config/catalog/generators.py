@@ -26,7 +26,6 @@ NAMED_GENERATORS: Dict[str, GenerationStrategyConfig] = {
         provider="bedrock",
         model="eu.anthropic.claude-haiku-4-5-20251001-v1:0",
         temperature=0.0,
-        top_p=0.9,
         max_concurrent_requests=2,
     ),
 }
