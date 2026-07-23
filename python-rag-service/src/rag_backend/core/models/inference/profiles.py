@@ -66,8 +66,8 @@ class BaseVectorProfile(BaseInferenceProfile):
 
 class BaseGenerationProfile(BaseInferenceProfile):
     """Abstract base for text generation models."""
-    temperature: float = Field(default=0.0, description="Controls output randomness")
-    top_p: float = Field(default=0.9, description="Controls nucleus sampling variance")
+    temperature: Optional[float] = Field(default=0.0, description="Controls output randomness")
+    top_p: Optional[float] = Field(default=0.9, description="Controls nucleus sampling variance")
     format: Optional[str] = Field(
         default=None,
         description=(
